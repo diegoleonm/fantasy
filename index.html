@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Fantasy — Reserva tu noche</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root {
+  --bg:       #080608;
+  --bg2:      #100e12;
+  --surface:  #161218;
+  --border:   rgba(255,255,255,0.07);
+  --gold:     #C9A96E;
+  --gold2:    #E8C98A;
+  --rose:     #C4737A;
+  --text:     #EDE8E3;
+  --muted:    #7A7270;
+  --radius:   14px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'DM Mono', monospace;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ─── ambient glow ─── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(ellipse 60% 40% at 20% 10%, rgba(201,169,110,0.05) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 50% at 80% 90%, rgba(196,115,122,0.04) 0%, transparent 60%);
+}
+
+/* ─── noise grain ─── */
+body::after {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='1'/%3E%3C/svg%3E");
+  background-size: 128px 128px;
+}
+
+.wrap { position: relative; z-index: 1; max-width: 520px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+
+/* ─── header ─── */
+.brand {
+  text-align: center;
+  padding: 2.5rem 0 2rem;
+  animation: fadeUp 0.6s ease both;
+}
+.brand-mark {
+  display: inline-block;
+  width: 44px; height: 44px;
+  border: 1px solid rgba(201,169,110,0.4);
+  border-radius: 50%;
+  margin-bottom: 1rem;
+  position: relative;
+}
+.brand-mark::after {
+  content: '✦';
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--gold); font-size: 1rem;
+}
+.brand h1 {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 2.8rem; font-weight: 300; letter-spacing: 0.15em;
+  color: #fff; line-height: 1;
+}
+.brand h1 em { color: var(--gold); font-style: italic; }
+.brand-sub {
+  font-size: 0.62rem; letter-spacing: 0.25em; text-transform: uppercase;
+  color: var(--muted); margin-top: 0.5rem;
+}
+.brand-line {
+  width: 40px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  margin: 1rem auto 0;
+}
+
+/* ─── step indicator ─── */
+.steps {
+  display: flex; align-items: center; justify-content: center;
+  gap: 0; margin-bottom: 2rem;
+  animation: fadeUp 0.6s 0.1s ease both;
+}
+.step-dot {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.65rem; color: var(--muted);
+  transition: all 0.3s;
+  position: relative;
+}
+.step-dot.active  { border-color: var(--gold); color: var(--gold); }
+.step-dot.done    { border-color: var(--gold); background: var(--gold); color: var(--bg); }
+.step-line { flex: 1; height: 1px; background: var(--border); max-width: 48px; }
+.step-line.done { background: var(--gold); }
+
+/* ─── cards / panels ─── */
+.panel {
+  display: none;
+  animation: fadeUp 0.4s ease both;
+}
+.panel.active { display: block; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+}
+.card-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 0.7rem; letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--gold); margin-bottom: 1.25rem;
+}
+
+/* ─── room grid ─── */
+.room-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.room-card {
+  border: 1px solid var(--border);
+  border-radius: 10px; padding: 1rem;
+  cursor: pointer; transition: all 0.2s;
+  background: transparent; text-align: left;
+  position: relative; overflow: hidden;
+}
+.room-card::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(201,169,110,0.06) 0%, transparent 60%);
+  opacity: 0; transition: opacity 0.2s;
+}
+.room-card:hover::before, .room-card.selected::before { opacity: 1; }
+.room-card:hover { border-color: rgba(201,169,110,0.3); }
+.room-card.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.room-emoji { font-size: 1.5rem; margin-bottom: 0.5rem; display: block; }
+.room-name {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1rem; font-weight: 600; color: var(--text); display: block; margin-bottom: 0.2rem;
+}
+.room-desc { font-size: 0.65rem; color: var(--muted); line-height: 1.4; display: block; margin-bottom: 0.5rem; }
+.room-price { font-size: 0.7rem; color: var(--gold); }
+.room-badge {
+  position: absolute; top: 0.6rem; right: 0.6rem;
+  font-size: 0.55rem; padding: 2px 6px; border-radius: 20px;
+  background: rgba(201,169,110,0.15); color: var(--gold);
+  letter-spacing: 0.05em;
+}
+
+/* ─── duration pills ─── */
+.duration-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; }
+.dur-btn {
+  border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.75rem 0.5rem;
+  cursor: pointer; transition: all 0.2s; text-align: center;
+  background: transparent;
+}
+.dur-btn:hover { border-color: rgba(201,169,110,0.3); }
+.dur-btn.selected { border-color: var(--gold); background: rgba(201,169,110,0.08); }
+.dur-label { font-size: 0.8rem; color: var(--text); display: block; }
+.dur-price { font-size: 0.62rem; color: var(--gold); display: block; margin-top: 0.2rem; }
+
+/* ─── date/time ─── */
+.datetime-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.field-group { display: flex; flex-direction: column; gap: 0.4rem; }
+.field-label { font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+input[type="date"], input[type="time"], input[type="text"], input[type="email"] {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.65rem 0.85rem;
+  color: var(--text); font-family: 'DM Mono', monospace; font-size: 0.8rem;
+  outline: none; transition: border-color 0.2s; width: 100%;
+}
+input:focus { border-color: rgba(201,169,110,0.5); }
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.5) sepia(1) saturate(2) hue-rotate(0deg);
+  opacity: 0.5; cursor: pointer;
+}
+
+/* ─── extras ─── */
+.extras-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.extra-btn {
+  border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.7rem 0.85rem;
+  cursor: pointer; transition: all 0.2s;
+  background: transparent; text-align: left;
+  display: flex; align-items: center; gap: 0.5rem;
+}
+.extra-btn:hover { border-color: rgba(201,169,110,0.3); }
+.extra-btn.selected { border-color: var(--gold); background: rgba(201,169,110,0.07); }
+.extra-icon { font-size: 1rem; flex-shrink: 0; }
+.extra-info { flex: 1; }
+.extra-name { font-size: 0.75rem; color: var(--text); display: block; }
+.extra-price { font-size: 0.6rem; color: var(--gold); display: block; }
+.extra-check {
+  width: 16px; height: 16px; border-radius: 4px;
+  border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.6rem; color: transparent; transition: all 0.2s; flex-shrink: 0;
+}
+.extra-btn.selected .extra-check { background: var(--gold); border-color: var(--gold); color: var(--bg); }
+
+/* ─── summary ─── */
+.summary-row {
+  display: flex; justify-content: space-between; align-items: baseline;
+  padding: 0.5rem 0; border-bottom: 1px solid var(--border);
+  font-size: 0.75rem;
+}
+.summary-row:last-child { border-bottom: none; }
+.summary-key { color: var(--muted); }
+.summary-val { color: var(--text); text-align: right; }
+.summary-total {
+  display: flex; justify-content: space-between; align-items: baseline;
+  padding: 0.85rem 0 0; margin-top: 0.25rem;
+}
+.total-label {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 0.7rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted);
+}
+.total-val {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.6rem; color: var(--gold2); font-weight: 300;
+}
+
+/* ─── notice ─── */
+.notice {
+  background: rgba(201,169,110,0.06);
+  border: 1px solid rgba(201,169,110,0.15);
+  border-radius: 8px; padding: 0.75rem 1rem;
+  font-size: 0.65rem; color: var(--muted); line-height: 1.6;
+  margin-bottom: 1rem;
+}
+.notice strong { color: var(--gold); }
+
+/* ─── pixelpay section ─── */
+.pixelpay-badge {
+  display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+  font-size: 0.6rem; color: var(--muted); margin-bottom: 0.75rem; letter-spacing: 0.08em;
+}
+.pixelpay-badge::before, .pixelpay-badge::after {
+  content: ''; flex: 1; height: 1px; background: var(--border);
+}
+.card-icons { display: flex; gap: 0.4rem; justify-content: center; margin-bottom: 1rem; }
+.card-icon-badge {
+  background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+  border-radius: 4px; padding: 3px 8px; font-size: 0.58rem; color: var(--muted);
+  letter-spacing: 0.05em;
+}
+
+/* ─── buttons ─── */
+.btn-primary {
+  width: 100%; padding: 0.9rem;
+  background: linear-gradient(135deg, var(--gold), #A8833A);
+  border: none; border-radius: 10px;
+  color: var(--bg); font-family: 'DM Mono', monospace;
+  font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase;
+  cursor: pointer; transition: all 0.25s; position: relative; overflow: hidden;
+}
+.btn-primary::after {
+  content: ''; position: absolute; inset: 0;
+  background: rgba(255,255,255,0); transition: background 0.2s;
+}
+.btn-primary:hover::after { background: rgba(255,255,255,0.08); }
+.btn-primary:active { transform: scale(0.99); }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-ghost {
+  background: transparent; border: 1px solid var(--border);
+  border-radius: 10px; padding: 0.75rem; width: 100%;
+  color: var(--muted); font-family: 'DM Mono', monospace;
+  font-size: 0.7rem; cursor: pointer; transition: all 0.2s; margin-top: 0.5rem;
+}
+.btn-ghost:hover { border-color: rgba(255,255,255,0.2); color: var(--text); }
+
+/* ─── QR screen ─── */
+.qr-screen { text-align: center; padding: 1rem 0; }
+.qr-wrap {
+  display: inline-block;
+  padding: 1.25rem;
+  background: #fff; border-radius: 12px;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 0 40px rgba(201,169,110,0.15);
+}
+.qr-booking-id {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 2rem; font-weight: 300; color: var(--gold2);
+  letter-spacing: 0.2em; margin-bottom: 0.25rem;
+}
+.qr-sub { font-size: 0.62rem; color: var(--muted); letter-spacing: 0.1em; margin-bottom: 1.5rem; }
+.qr-details {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 1.25rem; text-align: left; margin-bottom: 1rem;
+}
+.qr-detail-row {
+  display: flex; justify-content: space-between;
+  font-size: 0.7rem; padding: 0.35rem 0;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.qr-detail-row:last-child { border: none; }
+.qr-detail-key { color: var(--muted); }
+.qr-detail-val { color: var(--text); }
+.validity-bar {
+  background: rgba(201,169,110,0.1); border: 1px solid rgba(201,169,110,0.2);
+  border-radius: 8px; padding: 0.65rem 1rem;
+  display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.75rem;
+  font-size: 0.65rem; color: var(--gold);
+}
+.validity-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--gold);
+  animation: pulse 1.5s ease infinite;
+}
+.staff-note {
+  background: rgba(196,115,122,0.07); border: 1px solid rgba(196,115,122,0.2);
+  border-radius: 8px; padding: 0.75rem 1rem;
+  font-size: 0.63rem; color: #C4A0A4; line-height: 1.6; margin-bottom: 1rem;
+}
+.staff-note strong { color: var(--rose); }
+
+/* ─── animations ─── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.5; transform: scale(0.8); }
+}
+
+/* ─── loading spinner ─── */
+.spinner {
+  display: inline-block; width: 18px; height: 18px;
+  border: 2px solid rgba(0,0,0,0.2); border-top-color: var(--bg);
+  border-radius: 50%; animation: spin 0.7s linear infinite;
+  vertical-align: middle; margin-right: 0.4rem;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ─── error msg ─── */
+.error-msg {
+  background: rgba(196,115,122,0.1); border: 1px solid rgba(196,115,122,0.25);
+  border-radius: 8px; padding: 0.6rem 0.85rem;
+  font-size: 0.67rem; color: #E4A0A5; margin-top: 0.5rem; display: none;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- BRAND -->
+  <div class="brand">
+    <div class="brand-mark"></div>
+    <h1>Motel <em>Fantasy</em></h1>
+    <div class="brand-sub">San Pedro Sula · Reserva privada sin registro</div>
+    <div class="brand-line"></div>
+  </div>
+
+  <!-- STEP INDICATOR -->
+  <div class="steps" id="stepIndicator">
+    <div class="step-dot active" id="dot-1">1</div>
+    <div class="step-line" id="line-1"></div>
+    <div class="step-dot" id="dot-2">2</div>
+    <div class="step-line" id="line-2"></div>
+    <div class="step-dot" id="dot-3">3</div>
+    <div class="step-line" id="line-3"></div>
+    <div class="step-dot" id="dot-4">✦</div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       STEP 1 — ROOM + DURATION
+  ══════════════════════════════════════ -->
+  <div class="panel active" id="panel-1">
+    <div class="card">
+      <div class="card-title">Elige tu habitación</div>
+      <div class="room-grid" id="roomGrid">
+        <button class="room-card" data-room="Estándar" data-base="550" onclick="selectRoom(this)">
+          <span class="room-emoji">🛏️</span>
+          <span class="room-name">Estándar</span>
+          <span class="room-desc">Cama doble, A/C, TV, baño privado</span>
+          <span class="room-price">desde L 550</span>
+        </button>
+        <button class="room-card" data-room="Deluxe" data-base="750" onclick="selectRoom(this)">
+          <span class="room-badge">Popular</span>
+          <span class="room-emoji">✨</span>
+          <span class="room-name">Deluxe</span>
+          <span class="room-desc">Cama king, decoración premium, espejo panorámico</span>
+          <span class="room-price">desde L 750</span>
+        </button>
+        <button class="room-card" data-room="Suite" data-base="1100" onclick="selectRoom(this)">
+          <span class="room-emoji">🌹</span>
+          <span class="room-name">Suite Romance</span>
+          <span class="room-desc">Bañera de burbujas, luces ambientales, minibar</span>
+          <span class="room-price">desde L 1,100</span>
+        </button>
+        <button class="room-card" data-room="VIP" data-base="1600" onclick="selectRoom(this)">
+          <span class="room-badge">VIP</span>
+          <span class="room-emoji">👑</span>
+          <span class="room-name">Suite VIP</span>
+          <span class="room-desc">Jacuzzi privado, sala lounge, servicio incluido</span>
+          <span class="room-price">desde L 1,600</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Duración de la estadía</div>
+      <div class="duration-row" id="durRow">
+        <button class="dur-btn" data-dur="2" data-mult="1.0" onclick="selectDur(this)">
+          <span class="dur-label">2 horas</span>
+          <span class="dur-price" id="dp-2">—</span>
+        </button>
+        <button class="dur-btn" data-dur="4" data-mult="1.6" onclick="selectDur(this)">
+          <span class="dur-label">4 horas</span>
+          <span class="dur-price" id="dp-4">—</span>
+        </button>
+        <button class="dur-btn" data-dur="8" data-mult="2.2" onclick="selectDur(this)">
+          <span class="dur-label">8 horas</span>
+          <span class="dur-price" id="dp-8">—</span>
+        </button>
+        <button class="dur-btn" data-dur="noche" data-mult="3.0" onclick="selectDur(this)">
+          <span class="dur-label">Noche</span>
+          <span class="dur-price" id="dp-noche">—</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Fecha y hora de llegada</div>
+      <div class="datetime-row">
+        <div class="field-group">
+          <label class="field-label">Fecha</label>
+          <input type="date" id="bookDate"/>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Hora de llegada</label>
+          <input type="time" id="bookTime" value="20:00"/>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-primary" onclick="goStep(2)" id="btn1">Continuar →</button>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       STEP 2 — EXTRAS
+  ══════════════════════════════════════ -->
+  <div class="panel" id="panel-2">
+    <div class="card">
+      <div class="card-title">Agrega algo especial <span style="color:var(--muted);font-size:0.55rem">(opcional)</span></div>
+      <div class="extras-grid">
+        <button class="extra-btn" data-extra="Kit Romántico" data-price="300" onclick="toggleExtra(this)">
+          <span class="extra-icon">🌹</span>
+          <span class="extra-info">
+            <span class="extra-name">Kit Romántico</span>
+            <span class="extra-price">+ L 300</span>
+          </span>
+          <span class="extra-check">✓</span>
+        </button>
+        <button class="extra-btn" data-extra="Botella de Vino" data-price="350" onclick="toggleExtra(this)">
+          <span class="extra-icon">🍷</span>
+          <span class="extra-info">
+            <span class="extra-name">Botella de Vino</span>
+            <span class="extra-price">+ L 350</span>
+          </span>
+          <span class="extra-check">✓</span>
+        </button>
+        <button class="extra-btn" data-extra="Flores & Globos" data-price="250" onclick="toggleExtra(this)">
+          <span class="extra-icon">💐</span>
+          <span class="extra-info">
+            <span class="extra-name">Flores &amp; Globos</span>
+            <span class="extra-price">+ L 250</span>
+          </span>
+          <span class="extra-check">✓</span>
+        </button>
+        <button class="extra-btn" data-extra="Snack Box" data-price="180" onclick="toggleExtra(this)">
+          <span class="extra-icon">🍫</span>
+          <span class="extra-info">
+            <span class="extra-name">Snack Box</span>
+            <span class="extra-price">+ L 180</span>
+          </span>
+          <span class="extra-check">✓</span>
+        </button>
+        <button class="extra-btn" data-extra="Foto Polaroid" data-price="150" onclick="toggleExtra(this)">
+          <span class="extra-icon">📷</span>
+          <span class="extra-info">
+            <span class="extra-name">Foto Polaroid</span>
+            <span class="extra-price">+ L 150</span>
+          </span>
+          <span class="extra-check">✓</span>
+        </button>
+        <button class="extra-btn" data-extra="Desayuno" data-price="220" onclick="toggleExtra(this)">
+          <span class="extra-icon">☕</span>
+          <span class="extra-info">
+            <span class="extra-name">Desayuno Sorpresa</span>
+            <span class="extra-price">+ L 220</span>
+          </span>
+          <span class="extra-check">✓</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary preview -->
+    <div class="card" id="summaryCard">
+      <div class="card-title">Resumen</div>
+      <div id="summaryRows"></div>
+      <div class="summary-total">
+        <span class="total-label">Total a pagar</span>
+        <span class="total-val" id="totalDisplay">L 0</span>
+      </div>
+    </div>
+
+    <button class="btn-primary" onclick="goStep(3)">Proceder al pago →</button>
+    <button class="btn-ghost" onclick="goStep(1)">← Volver</button>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       STEP 3 — PAYMENT
+  ══════════════════════════════════════ -->
+  <div class="panel" id="panel-3">
+    <div class="card" id="finalSummaryCard">
+      <div class="card-title">Resumen final</div>
+      <div id="finalSummaryRows"></div>
+      <div class="summary-total">
+        <span class="total-label">Total</span>
+        <span class="total-val" id="finalTotalDisplay">L 0</span>
+      </div>
+    </div>
+
+    <div class="notice">
+      <strong>Privacidad garantizada.</strong> No almacenamos datos personales más allá de los necesarios para tu reserva. El cargo aparecerá como <strong>SERVICIOS PROFESIONALES, S.A.</strong> en tu estado de cuenta.
+    </div>
+
+    <div class="card">
+      <div class="pixelpay-badge">Pago seguro vía PixelPay</div>
+      <div class="card-icons">
+        <span class="card-icon-badge">VISA</span>
+        <span class="card-icon-badge">MASTERCARD</span>
+        <span class="card-icon-badge">AMEX</span>
+      </div>
+
+      <div style="display:grid;gap:0.75rem">
+        <div class="field-group">
+          <label class="field-label">Número de tarjeta</label>
+          <input type="text" id="cardNum" placeholder="0000 0000 0000 0000" maxlength="19" oninput="formatCard(this)"/>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem">
+          <div class="field-group">
+            <label class="field-label">Vencimiento</label>
+            <input type="text" id="cardExp" placeholder="MM/AA" maxlength="5" oninput="formatExp(this)"/>
+          </div>
+          <div class="field-group">
+            <label class="field-label">CVV</label>
+            <input type="text" id="cardCvv" placeholder="•••" maxlength="4"/>
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Nombre en tarjeta</label>
+          <input type="text" id="cardName" placeholder="Como aparece en la tarjeta"/>
+        </div>
+      </div>
+      <div class="error-msg" id="payError">Por favor completa todos los campos de la tarjeta.</div>
+    </div>
+
+    <button class="btn-primary" onclick="processPayment()" id="payBtn">
+      Confirmar y pagar
+    </button>
+    <button class="btn-ghost" onclick="goStep(2)">← Volver</button>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       STEP 4 — QR CONFIRMATION
+  ══════════════════════════════════════ -->
+  <div class="panel" id="panel-4">
+    <div class="qr-screen">
+      <div class="qr-booking-id" id="bookingId">—</div>
+      <div class="qr-sub">Código de acceso · Muéstralo al ingresar</div>
+      <div class="qr-wrap">
+        <div id="qrcode"></div>
+      </div>
+
+      <div class="validity-bar">
+        <span class="validity-dot"></span>
+        <span>QR activo · Válido para tu reserva de hoy</span>
+      </div>
+
+      <div class="qr-details" id="qrDetails"></div>
+
+      <div class="staff-note">
+        <strong>Para el personal:</strong> Escanea el QR o verifica el código de reserva en el panel de staff. El código incluye habitación, duración y hora confirmada. Smart lock: activa el acceso desde el panel admin antes del horario de llegada.
+      </div>
+
+      <button class="btn-primary" onclick="window.print()">Guardar / Imprimir comprobante</button>
+      <button class="btn-ghost" onclick="newBooking()">Nueva reserva</button>
+    </div>
+  </div>
+
+</div><!-- /wrap -->
+
+<script>
+// ── STATE ──────────────────────────────────────────────
+const state = {
+  room: null, roomBase: 0,
+  dur: null, durMult: 1,
+  date: '', time: '',
+  extras: [],
+  total: 0,
+  bookingId: ''
+};
+
+// ── INIT ──────────────────────────────────────────────
+(function init() {
+  const today = new Date();
+  const y = today.getFullYear();
+  const m = String(today.getMonth()+1).padStart(2,'0');
+  const d = String(today.getDate()).padStart(2,'0');
+  document.getElementById('bookDate').value = `${y}-${m}-${d}`;
+  document.getElementById('bookDate').min   = `${y}-${m}-${d}`;
+})();
+
+// ── ROOM SELECT ───────────────────────────────────────
+function selectRoom(el) {
+  document.querySelectorAll('.room-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  state.room     = el.dataset.room;
+  state.roomBase = parseInt(el.dataset.base);
+  updateDurPrices();
+}
+
+// ── DURATION ─────────────────────────────────────────
+const multMap = { '2': 1.0, '4': 1.6, '8': 2.2, 'noche': 3.0 };
+
+function updateDurPrices() {
+  ['2','4','8','noche'].forEach(d => {
+    const el = document.getElementById('dp-'+d);
+    if (el) {
+      el.textContent = state.roomBase
+        ? 'L ' + Math.round(state.roomBase * multMap[d]).toLocaleString()
+        : '—';
+    }
+  });
+}
+
+function selectDur(el) {
+  document.querySelectorAll('.dur-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  state.dur     = el.dataset.dur;
+  state.durMult = parseFloat(el.dataset.mult);
+}
+
+// ── EXTRAS ────────────────────────────────────────────
+function toggleExtra(el) {
+  el.classList.toggle('selected');
+  const name  = el.dataset.extra;
+  const price = parseInt(el.dataset.price);
+  const idx   = state.extras.findIndex(e => e.name === name);
+  if (idx > -1) state.extras.splice(idx, 1);
+  else state.extras.push({ name, price });
+}
+
+// ── CALC TOTAL ────────────────────────────────────────
+function calcTotal() {
+  const base   = Math.round(state.roomBase * state.durMult);
+  const extras = state.extras.reduce((s, e) => s + e.price, 0);
+  return base + extras;
+}
+
+// ── SUMMARY ROWS ─────────────────────────────────────
+function buildSummaryHTML() {
+  const base = Math.round(state.roomBase * state.durMult);
+  let html = `
+    <div class="summary-row">
+      <span class="summary-key">Habitación</span>
+      <span class="summary-val">Suite ${state.room}</span>
+    </div>
+    <div class="summary-row">
+      <span class="summary-key">Duración</span>
+      <span class="summary-val">${state.dur === 'noche' ? 'Noche completa' : state.dur + ' horas'}</span>
+    </div>
+    <div class="summary-row">
+      <span class="summary-key">Fecha / Hora</span>
+      <span class="summary-val">${formatDate(state.date)} · ${state.time}</span>
+    </div>
+    <div class="summary-row">
+      <span class="summary-key">Habitación base</span>
+      <span class="summary-val">L ${base.toLocaleString()}</span>
+    </div>`;
+  state.extras.forEach(e => {
+    html += `<div class="summary-row">
+      <span class="summary-key">${e.name}</span>
+      <span class="summary-val">+ L ${e.price.toLocaleString()}</span>
+    </div>`;
+  });
+  return html;
+}
+
+function formatDate(d) {
+  if (!d) return '—';
+  const [y,m,day] = d.split('-');
+  const months = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  return `${day} ${months[parseInt(m)-1]} ${y}`;
+}
+
+// ── STEP NAVIGATION ───────────────────────────────────
+function goStep(n) {
+  if (n === 2) {
+    state.date = document.getElementById('bookDate').value;
+    state.time = document.getElementById('bookTime').value;
+    if (!state.room)  { alert('Por favor selecciona una habitación.'); return; }
+    if (!state.dur)   { alert('Por favor selecciona una duración.'); return; }
+    if (!state.date)  { alert('Selecciona la fecha.'); return; }
+    if (!state.time)  { alert('Selecciona la hora de llegada.'); return; }
+    // build summary for step 2
+    document.getElementById('summaryRows').innerHTML = buildSummaryHTML();
+    document.getElementById('totalDisplay').textContent = 'L ' + calcTotal().toLocaleString();
+  }
+
+  if (n === 3) {
+    const total = calcTotal();
+    document.getElementById('finalSummaryRows').innerHTML = buildSummaryHTML();
+    document.getElementById('finalTotalDisplay').textContent = 'L ' + total.toLocaleString();
+    state.total = total;
+  }
+
+  // animate panels
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-'+n).classList.add('active');
+
+  // update dots
+  for (let i = 1; i <= 4; i++) {
+    const dot  = document.getElementById('dot-'+i);
+    const line = document.getElementById('line-'+i);
+    if (i < n)  { dot.classList.add('done');   dot.classList.remove('active'); }
+    else if (i === n) { dot.classList.add('active'); dot.classList.remove('done'); }
+    else        { dot.classList.remove('done','active'); }
+    if (line) line.classList.toggle('done', i < n);
+  }
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── CARD FORMATTING ───────────────────────────────────
+function formatCard(el) {
+  let v = el.value.replace(/\D/g,'').substring(0,16);
+  el.value = v.match(/.{1,4}/g)?.join(' ') || v;
+}
+function formatExp(el) {
+  let v = el.value.replace(/\D/g,'').substring(0,4);
+  if (v.length > 2) v = v.slice(0,2)+'/'+v.slice(2);
+  el.value = v;
+}
+
+// ── PAYMENT PROCESSING ────────────────────────────────
+function processPayment() {
+  const num  = document.getElementById('cardNum').value.replace(/\s/g,'');
+  const exp  = document.getElementById('cardExp').value;
+  const cvv  = document.getElementById('cardCvv').value;
+  const name = document.getElementById('cardName').value.trim();
+  const err  = document.getElementById('payError');
+
+  err.style.display = 'none';
+
+  if (num.length < 15 || exp.length < 5 || cvv.length < 3 || !name) {
+    err.style.display = 'block'; return;
+  }
+
+  const btn = document.getElementById('payBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Procesando pago...';
+
+  // ── PixelPay integration point ──────────────────────
+  // Replace this timeout with your actual PixelPay API call:
+  //
+  // fetch('https://app.pixelpay.app/api/v1/transaction/sales', {
+  //   method: 'POST',
+  //   headers: {
+  //     'Content-Type': 'application/json',
+  //     'Authorization': 'Bearer YOUR_PIXELPAY_KEY'
+  //   },
+  //   body: JSON.stringify({
+  //     amount: state.total,
+  //     currency: 'HNL',
+  //     card_number: num,
+  //     card_expiry: exp,
+  //     card_cvv: cvv,
+  //     card_holder: name,
+  //     order_id: generateId(),
+  //     description: `Fantasy Motel - ${state.room} - ${state.dur}h`
+  //   })
+  // }).then(r => r.json()).then(data => {
+  //   if (data.success) showConfirmation();
+  //   else showError(data.message);
+  // });
+  // ────────────────────────────────────────────────────
+
+  setTimeout(() => {
+    btn.disabled = false;
+    btn.textContent = 'Confirmar y pagar';
+    showConfirmation();
+  }, 2200);
+}
+
+// ── CONFIRMATION + QR ────────────────────────────────
+function showConfirmation() {
+  const id = 'FM-' + Math.random().toString(36).substring(2,7).toUpperCase();
+  state.bookingId = id;
+
+  document.getElementById('bookingId').textContent = id;
+
+  // QR data payload
+  const qrPayload = JSON.stringify({
+    id,
+    room:    state.room,
+    dur:     state.dur,
+    date:    state.date,
+    time:    state.time,
+    total:   state.total,
+    extras:  state.extras.map(e => e.name).join(', ') || 'ninguno',
+    ts:      Date.now()
+  });
+
+  document.getElementById('qrcode').innerHTML = '';
+  new QRCode(document.getElementById('qrcode'), {
+    text:          qrPayload,
+    width:         180,
+    height:        180,
+    colorDark:     '#000000',
+    colorLight:    '#ffffff',
+    correctLevel:  QRCode.CorrectLevel.H
+  });
+
+  // Detail rows
+  const extrasStr = state.extras.length
+    ? state.extras.map(e => e.name).join(', ')
+    : 'Ninguno';
+  document.getElementById('qrDetails').innerHTML = `
+    <div class="qr-detail-row"><span class="qr-detail-key">Reserva</span><span class="qr-detail-val">${id}</span></div>
+    <div class="qr-detail-row"><span class="qr-detail-key">Habitación</span><span class="qr-detail-val">${state.room}</span></div>
+    <div class="qr-detail-row"><span class="qr-detail-key">Duración</span><span class="qr-detail-val">${state.dur === 'noche' ? 'Noche completa' : state.dur + ' horas'}</span></div>
+    <div class="qr-detail-row"><span class="qr-detail-key">Llegada</span><span class="qr-detail-val">${formatDate(state.date)} · ${state.time}</span></div>
+    <div class="qr-detail-row"><span class="qr-detail-key">Extras</span><span class="qr-detail-val">${extrasStr}</span></div>
+    <div class="qr-detail-row"><span class="qr-detail-key">Total pagado</span><span class="qr-detail-val">L ${state.total.toLocaleString()}</span></div>
+    <div class="qr-detail-row"><span class="qr-detail-key">Método</span><span class="qr-detail-val">Tarjeta de crédito · PixelPay</span></div>
+  `;
+
+  goStep(4);
+}
+
+function newBooking() {
+  // reset state
+  Object.assign(state, {
+    room:null, roomBase:0, dur:null, durMult:1,
+    date:'', time:'', extras:[], total:0, bookingId:''
+  });
+  document.querySelectorAll('.room-card, .dur-btn, .extra-btn')
+    .forEach(el => el.classList.remove('selected'));
+  document.getElementById('qrcode').innerHTML = '';
+  goStep(1);
+}
+</script>
+</body>
+</html>
